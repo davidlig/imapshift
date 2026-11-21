@@ -1,0 +1,20 @@
+# Environment secrets and local configuration
+.env
+.env.*
+!.env.example
+config.yaml
+
+# Runtime logs and migration state
+logs/
+.imapshift/
+*.log
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
