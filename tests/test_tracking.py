@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from imapshift.models import AccountRunResult, RunSummary
@@ -99,3 +100,23 @@ def test_state_store_persists_real_runs_and_preserves_across_dry_run(tmp_path: P
     assert records["ok@example.com"].status == "completed"
     assert records["fail@example.com"].status == "completed"
     assert store.get_retryable_accounts(["ok@example.com", "fail@example.com"]) == []
+
+
+def test_retry_preserves_status_when_run_metrics_are_malformed(tmp_path: Path) -> None:
+    path = tmp_path / "state.json"
+    accounts = {
+        "a@example.com": {"status": "failed", "attempts": "unknown", "duration_seconds": 1.5},
+        "b@example.com": {"status": "interrupted", "attempts": 2, "duration_seconds": [1]},
+        "c@example.com": {"status": "completed", "duration_seconds": "n/a"},
+    }
+    path.write_text(json.dumps({"accounts": accounts}), encoding="utf-8")
+    store = StateStore(path)
+
+    assert store.get_retryable_accounts(list(accounts)) == ["a@example.com", "b@example.com"]
+    store.record_run(RunSummary(dry_run=False, interrupted=False, total_duration_seconds=0, results=[]))
+    records = store.load()
+    assert records["a@example.com"].attempts == 0
+    assert records["a@example.com"].duration_seconds == 1.5
+    assert records["b@example.com"].attempts == 2
+    assert records["b@example.com"].duration_seconds == 0.0
+    assert records["c@example.com"].status == "completed"
