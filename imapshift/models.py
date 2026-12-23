@@ -251,11 +251,20 @@ class AccountStateRecord:
         status = str(data.get("status", "failed"))
         if status not in ("completed", "failed", "interrupted", "skipped"):
             status = "failed"
+        # A damaged metric must not hide the retry status of any account.
+        try:
+            duration = float(data.get("duration_seconds", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            duration = 0.0
+        try:
+            attempts = int(data.get("attempts", 0) or 0)
+        except (TypeError, ValueError, OverflowError):
+            attempts = 0
         return cls(
             status=status,  # type: ignore[arg-type]
             last_attempt_at=str(data.get("last_attempt_at", "")),
-            duration_seconds=float(data.get("duration_seconds", 0.0) or 0.0),
-            attempts=int(data.get("attempts", 0) or 0),
+            duration_seconds=duration,
+            attempts=attempts,
             exit_code=data["exit_code"] if isinstance(data.get("exit_code"), int) else None,
             log_file=str(data["log_file"]) if data.get("log_file") else None,
             error_summary=str(data["error_summary"]) if data.get("error_summary") else None,
